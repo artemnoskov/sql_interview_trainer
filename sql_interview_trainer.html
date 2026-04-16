@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Interview Trainer — Invent</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/alasql/4.5.2/alasql.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0f1117; --surface: #181a20; --surface2: #1e2028;
+    --border: #2a2d38; --border-active: #4a6fa5;
+    --text: #e2e4e9; --text-dim: #8b8fa3;
+    --accent: #5b9cf6; --accent-dim: #2a4a7a;
+    --green: #4ade80; --green-dim: #163a28;
+    --red: #f87171; --red-dim: #3a1616;
+    --yellow: #fbbf24; --yellow-dim: #3a2e10;
+    --orange: #fb923c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; border-bottom: 1px solid var(--border);
+    background: var(--surface); flex-shrink: 0;
+  }
+  .logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700; font-size: 15px;
+    color: var(--accent); letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--text-dim); font-weight: 400; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  .btn {
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+    border: none; border-radius: 7px; padding: 7px 14px; cursor: pointer;
+    transition: all 0.15s; display: flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #6dacff; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--border-active); background: #252830; }
+  .btn-ghost { background: transparent; color: var(--text-dim); padding: 7px 10px; }
+  .btn-ghost:hover { color: var(--text); }
+  .btn-solution { background: transparent; color: var(--green); border: 1px solid #1f5a35; font-size: 12px; padding: 5px 12px; }
+  .btn-solution:hover { background: var(--green-dim); }
+
+  /* LANG SWITCHER */
+  .lang-switch {
+    display: flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+  }
+  .lang-btn {
+    padding: 6px 12px; cursor: pointer; background: var(--surface2);
+    color: var(--text-dim); border: none; transition: all 0.15s;
+    font-family: inherit; font-size: inherit; font-weight: inherit;
+  }
+  .lang-btn:first-child { border-right: 1px solid var(--border); }
+  .lang-btn.active { background: var(--accent-dim); color: var(--accent); }
+  .lang-btn:hover:not(.active) { color: var(--text); }
+
+  kbd {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 3px; padding: 1px 5px; color: var(--text-dim);
+  }
+
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  .sidebar {
+    width: 340px; min-width: 340px; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; background: var(--surface); overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 14px 16px 10px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .tasks-list { flex: 1; overflow-y: auto; padding: 8px; }
+
+  .task-card {
+    padding: 10px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 3px;
+    border: 1px solid transparent; transition: all 0.15s;
+  }
+  .task-card:hover { background: var(--surface2); }
+  .task-card.active { background: var(--accent-dim); border-color: var(--accent); }
+  .task-card .task-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600; color: var(--accent); margin-bottom: 3px;
+  }
+  .task-card .task-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .task-card .task-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  .tag {
+    font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .tag-easy { background: var(--green-dim); color: var(--green); }
+  .tag-medium { background: var(--yellow-dim); color: var(--yellow); }
+  .tag-hard { background: var(--red-dim); color: var(--red); }
+  .tag-free { background: var(--surface2); color: var(--accent); border: 1px solid var(--border); }
+  .tag-topic { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+
+  .schema-panel { border-top: 1px solid var(--border); flex-shrink: 0; }
+  .schema-toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; cursor: pointer; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); user-select: none;
+  }
+  .schema-toggle:hover { color: var(--text); }
+  .schema-content {
+    max-height: 280px; overflow-y: auto; padding: 0 12px 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.7;
+  }
+  .schema-table-name { color: var(--accent); font-weight: 600; margin-top: 10px; }
+  .schema-table-name:first-child { margin-top: 0; }
+  .schema-col { color: var(--text-dim); padding-left: 16px; }
+  .schema-col .type { color: var(--orange); }
+  .schema-col .pk { color: var(--yellow); font-size: 10px; }
+  .schema-col .fk { color: var(--green); font-size: 10px; }
+  .schema-divider { border-top: 1px solid var(--border); margin: 10px 0 2px; }
+
+  .data-preview { border-top: 1px solid var(--border); flex-shrink: 0; }
+  .data-toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; cursor: pointer; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); user-select: none;
+  }
+  .data-toggle:hover { color: var(--text); }
+  .data-content { max-height: 220px; overflow: auto; padding: 0 8px 10px; }
+
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 10px; }
+  .mini-table caption {
+    text-align: left; padding: 4px 6px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--accent); font-size: 11px;
+  }
+  .mini-table th {
+    font-family: 'JetBrains Mono', monospace; text-align: left; padding: 3px 6px;
+    background: var(--surface2); color: var(--text-dim); border-bottom: 1px solid var(--border);
+    font-size: 10px; white-space: nowrap;
+  }
+  .mini-table td {
+    padding: 3px 6px; border-bottom: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap;
+  }
+
+  .right-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  .task-desc {
+    padding: 16px 22px; border-bottom: 1px solid var(--border);
+    flex-shrink: 0; background: var(--surface);
+  }
+  .task-desc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .task-desc h2 { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .task-desc p { font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+  .task-desc code {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    background: var(--surface2); padding: 1px 5px; border-radius: 4px; color: var(--accent);
+  }
+  .task-desc .hint { margin-top: 8px; font-size: 12px; color: var(--yellow); font-style: italic; }
+  .task-desc .expected {
+    margin-top: 10px; font-size: 12px; color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace; line-height: 1.6;
+  }
+  .task-desc .expected strong { color: var(--text); font-weight: 600; }
+
+  .editor-area { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .editor-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .editor-toolbar-left {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-dim);
+  }
+  .sql-editor {
+    flex: 1; min-height: 100px; resize: none;
+    background: var(--bg); color: var(--text); border: none; padding: 14px 18px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.65;
+    outline: none; tab-size: 2;
+  }
+  .sql-editor::placeholder { color: #3a3d4a; }
+
+  .results-panel {
+    border-top: 1px solid var(--border); max-height: 45%; min-height: 50px;
+    overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .results-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 16px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim);
+    border-bottom: 1px solid var(--border); flex-shrink: 0; background: var(--surface);
+  }
+  .results-body { flex: 1; overflow: auto; background: var(--bg); }
+
+  .results-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .results-table th {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+    text-align: left; padding: 7px 12px; background: var(--surface2); color: var(--accent);
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; white-space: nowrap;
+  }
+  .results-table td {
+    padding: 6px 12px; border-bottom: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace; white-space: nowrap;
+  }
+  .results-table tr:hover td { background: var(--surface2); }
+
+  .results-message { padding: 18px; text-align: center; color: var(--text-dim); font-size: 13px; }
+  .results-error {
+    padding: 12px 18px; color: var(--red);
+    font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.5; background: var(--red-dim);
+  }
+  .results-success { padding: 12px 18px; color: var(--green); font-size: 12.5px; }
+  .row-count { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--green); }
+  .exec-time { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-dim); }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3d4a; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="logo">SQL_TRAINER <span id="logoSub"></span></div>
+  </div>
+  <div class="header-actions">
+    <div class="lang-switch">
+      <button class="lang-btn active" id="langRu" onclick="setLang('ru')">RU</button>
+      <button class="lang-btn" id="langEn" onclick="setLang('en')">EN</button>
+    </div>
+    <button class="btn btn-secondary" onclick="resetDB()" id="btnReset"></button>
+    <button class="btn btn-primary" onclick="runQuery()" id="btnRun"></button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="sidebar-header" id="sidebarHeader"></div>
+    <div class="tasks-list" id="tasksList"></div>
+
+    <div class="schema-panel">
+      <div class="schema-toggle" onclick="toggleSchema()">
+        <span id="schemaLabel"></span>
+        <span id="schemaArrow">&#9660;</span>
+      </div>
+      <div class="schema-content" id="schemaContent" style="display:none">
+        <div class="schema-table-name">ACCOUNT</div>
+        <div class="schema-col">account_id <span class="type">INT</span> <span class="pk">PK</span></div>
+        <div class="schema-col">account_owner_id <span class="type">INT</span> <span class="fk">FK</span></div>
+        <div class="schema-col">account_owner_name <span class="type">STRING</span></div>
+        <div class="schema-col">account_number <span class="type">STRING</span></div>
+        <div class="schema-divider"></div>
+        <div class="schema-table-name">ACCOUNT_BALANCE</div>
+        <div class="schema-col">account_id <span class="type">INT</span> <span class="pk">PK</span> <span class="fk">FK</span></div>
+        <div class="schema-col">balance_date <span class="type">STRING</span> <span class="pk">PK</span></div>
+        <div class="schema-col">cash_available <span class="type">FLOAT</span></div>
+        <div class="schema-col">market_amount <span class="type">FLOAT</span></div>
+      </div>
+    </div>
+
+    <div class="data-preview">
+      <div class="data-toggle" onclick="toggleData()">
+        <span id="dataLabel"></span>
+        <span id="dataArrow">&#9660;</span>
+      </div>
+      <div class="data-content" id="dataContent" style="display:none">
+        <table class="mini-table">
+          <caption>ACCOUNT</caption>
+          <thead><tr><th>id</th><th>owner_id</th><th>owner_name</th><th>number</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>1</td><td>James Smit</td><td>1284-17</td></tr>
+            <tr><td>2</td><td>2</td><td>Sarah Connor</td><td>7212-99</td></tr>
+            <tr><td>3</td><td>3</td><td>Terry Brown</td><td>2345-34</td></tr>
+            <tr><td>4</td><td>1</td><td>James Smit</td><td>4587-87</td></tr>
+            <tr><td>5</td><td>2</td><td>Sarah Connor</td><td>7709-17</td></tr>
+          </tbody>
+        </table>
+        <table class="mini-table">
+          <caption>ACCOUNT_BALANCE</caption>
+          <thead><tr><th>acc_id</th><th>date</th><th>cash</th><th>market</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>2024-12-21</td><td>1899.00</td><td>14794.56</td></tr>
+            <tr><td>1</td><td>2024-12-22</td><td>0.00</td><td>16693.56</td></tr>
+            <tr><td>2</td><td>2024-12-21</td><td>0.00</td><td>20987.78</td></tr>
+            <tr><td>2</td><td>2024-12-22</td><td>0.00</td><td>21153.01</td></tr>
+            <tr><td>3</td><td>2024-12-21</td><td>0.00</td><td>0.00</td></tr>
+            <tr><td>3</td><td>2024-12-22</td><td>5000.00</td><td>0.00</td></tr>
+            <tr><td>4</td><td>2024-12-21</td><td>589.12</td><td>1766.00</td></tr>
+            <tr><td>4</td><td>2024-12-22</td><td>589.12</td><td>1856.03</td></tr>
+            <tr><td>5</td><td>2024-12-21</td><td>0.00</td><td>1000.00</td></tr>
+            <tr><td>5</td><td>2024-12-22</td><td>1000.00</td><td>0.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="task-desc" id="taskDesc"></div>
+    <div class="editor-area">
+      <div class="editor-toolbar">
+        <div class="editor-toolbar-left" id="engineLabel"></div>
+        <button class="btn btn-ghost" onclick="clearEditor()" id="btnClear"></button>
+      </div>
+      <textarea class="sql-editor" id="sqlEditor" spellcheck="false"></textarea>
+    </div>
+    <div class="results-panel">
+      <div class="results-header">
+        <span id="resultsLabel"></span>
+        <span id="resultsMeta"></span>
+      </div>
+      <div class="results-body" id="resultsBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  i18n
+// ═══════════════════════════════════════════════════════════
+var T = {
+  ru: {
+    logoSub: '/ собеседование',
+    reset: '&#8635; Сброс БД',
+    run: '&#9654; Запуск',
+    tasks: 'Задачи',
+    schema: 'Схема данных',
+    data: 'Данные',
+    engine: 'Движок AlaSQL',
+    clear: 'Очистить',
+    results: 'Результат',
+    placeholder: '-- Пиши SQL здесь...',
+    runToSee: 'Запусти запрос, чтобы увидеть результат',
+    selectTask: 'Выбери задачу',
+    selectTaskDesc: 'Выбери задачу из списка слева или пиши SQL-запрос в редакторе.',
+    taskPrefix: 'ЗАДАЧА',
+    taskHeader: 'Задача',
+    showSolution: 'Показать решение',
+    pwPrompt: 'Введите пароль для задачи ',
+    pwWrong: 'Неверный пароль',
+    noRows: '&#10003; Запрос выполнен (нет строк)',
+    affected: '&#10003; Затронуто строк: ',
+    dbReset: '&#10003; База данных сброшена',
+    rows: ' стр.',
+    diff: { easy: 'легко', medium: 'средне', hard: 'сложно', free: 'свободно' }
+  },
+  en: {
+    logoSub: '/ interview',
+    reset: '&#8635; Reset DB',
+    run: '&#9654; Run',
+    tasks: 'Tasks',
+    schema: 'Schema Reference',
+    data: 'Data Preview',
+    engine: 'AlaSQL Engine',
+    clear: 'Clear',
+    results: 'Results',
+    placeholder: '-- Write your SQL here...',
+    runToSee: 'Run a query to see results',
+    selectTask: 'Select a task',
+    selectTaskDesc: 'Pick a task from the sidebar or write any SQL query.',
+    taskPrefix: 'TASK',
+    taskHeader: 'Task',
+    showSolution: 'Show Solution',
+    pwPrompt: 'Enter password for task ',
+    pwWrong: 'Incorrect password',
+    noRows: '&#10003; Query executed (no rows)',
+    affected: '&#10003; Affected rows: ',
+    dbReset: '&#10003; Database reset',
+    rows: ' rows',
+    diff: { easy: 'easy', medium: 'medium', hard: 'hard', free: 'free' }
+  }
+};
+
+// Tasks have bilingual content
+var TASKS = [
+  {
+    id: 1, num: '01', difficulty: 'easy',
+    tags: ['JOIN', 'SELECT'],
+    title:       { ru: 'Текущий баланс по аккаунтам',           en: 'Current balance by account' },
+    description: { ru: 'Сформировать отчет <strong>"Текущий баланс по аккаунтам"</strong>.',
+                   en: 'Build a report <strong>"Current balance by account"</strong>.' },
+    expected:    { ru: '<strong>Колонки:</strong> Номер счета, Имя владельца, Дата баланса, Доступный кэш, Стоимость позиций',
+                   en: '<strong>Columns:</strong> Account number, Owner name, Balance date, Cash available, Market amount' },
+    hint:        { ru: 'JOIN таблиц account и account_balance по account_id.',
+                   en: 'JOIN account and account_balance on account_id.' },
+    starter: '-- account_number, account_owner_name,\n-- balance_date, cash_available, market_amount\n\nSELECT\n  \nFROM account a\n  \n;',
+    solution: 'SELECT\n  a.account_number,\n  a.account_owner_name,\n  b.balance_date,\n  b.cash_available,\n  b.market_amount\nFROM account a\nJOIN account_balance b ON b.account_id = a.account_id;'
+  },
+  {
+    id: 2, num: '02', difficulty: 'medium',
+    tags: ['JOIN', 'GROUP BY', 'ORDER BY'],
+    title:       { ru: 'Изменение балансов по владельцам',       en: 'Balance changes by owner' },
+    description: { ru: 'Сформировать отчет <strong>"Изменение балансов во времени по владельцам аккаунтов"</strong>. Агрегировать данные по владельцам (у владельца может быть несколько аккаунтов).',
+                   en: 'Build a report <strong>"Balance changes over time by account owner"</strong>. Aggregate across all accounts per owner.' },
+    expected:    { ru: '<strong>Колонки:</strong> Имя владельца, Дата баланса, Доступный кэш, Стоимость позиций<br><strong>Сортировка:</strong> по владельцам и датам',
+                   en: '<strong>Columns:</strong> Owner name, Balance date, Cash available, Market amount<br><strong>Sort:</strong> by owner, then date' },
+    hint:        { ru: 'GROUP BY account_owner_name, balance_date — чтобы просуммировать по всем аккаунтам владельца.',
+                   en: 'GROUP BY account_owner_name, balance_date — to sum across all owner accounts.' },
+    starter: '-- account_owner_name, balance_date,\n-- cash_available, market_amount\n\nSELECT\n  \nFROM account a\n  \nGROUP BY \nORDER BY ;',
+    solution: 'SELECT\n  a.account_owner_name,\n  b.balance_date,\n  SUM(b.cash_available) AS cash_available,\n  SUM(b.market_amount) AS market_amount\nFROM account a\nJOIN account_balance b ON b.account_id = a.account_id\nGROUP BY a.account_owner_name, b.balance_date\nORDER BY a.account_owner_name, b.balance_date;'
+  },
+  {
+    id: 3, num: '03', difficulty: 'easy',
+    tags: ['GROUP BY', 'HAVING'],
+    title:       { ru: 'Клиенты с несколькими аккаунтами',      en: 'Clients with multiple accounts' },
+    description: { ru: 'Вывести <strong>клиентов, у которых более одного аккаунта</strong>.',
+                   en: 'Find <strong>clients who have more than one account</strong>.' },
+    expected:    { ru: '<strong>Колонки:</strong> Имя владельца, Количество аккаунтов',
+                   en: '<strong>Columns:</strong> Owner name, Account count' },
+    hint:        { ru: 'GROUP BY + HAVING COUNT(*) > 1.',
+                   en: 'GROUP BY + HAVING COUNT(*) > 1.' },
+    starter: '-- account_owner_name, account_count\n\nSELECT\n  \nFROM account\n  \n;',
+    solution: 'SELECT\n  account_owner_name,\n  COUNT(*) AS account_count\nFROM account\nGROUP BY account_owner_name\nHAVING COUNT(*) > 1;'
+  },
+  {
+    id: 4, num: '04', difficulty: 'medium',
+    tags: ['Self-JOIN', 'CASE WHEN'],
+    title:       { ru: 'Изменение баланса за день',              en: 'Daily balance change' },
+    description: { ru: 'Для каждого аккаунта рассчитать <strong>изменение общего баланса</strong> (cash + market) между 2024-12-21 и 2024-12-22. Показать абсолютное изменение и направление (up / down / flat).',
+                   en: 'For each account calculate the <strong>total balance change</strong> (cash + market) between 2024-12-21 and 2024-12-22. Show absolute change and direction (up / down / flat).' },
+    expected:    { ru: '<strong>Колонки:</strong> account_number, account_owner_name, balance_21, balance_22, change, direction (up / down / flat)<br><strong>Сортировка:</strong> по change desc',
+                   en: '<strong>Columns:</strong> account_number, account_owner_name, balance_21, balance_22, change, direction (up / down / flat)<br><strong>Sort:</strong> by change desc' },
+    hint:        { ru: 'Self-JOIN: присоединить account_balance к самой себе по account_id с разными фильтрами по дате. CASE WHEN для direction.',
+                   en: 'Self-JOIN: join account_balance to itself on account_id with different date filters. CASE WHEN for direction.' },
+    starter: "-- balance_21 vs balance_22, change, direction\n\nSELECT\n  \nFROM account a\n  \nORDER BY change DESC;",
+    solution: "SELECT\n  a.account_number,\n  a.account_owner_name,\n  (b1.cash_available + b1.market_amount) AS balance_21,\n  (b2.cash_available + b2.market_amount) AS balance_22,\n  (b2.cash_available + b2.market_amount) - (b1.cash_available + b1.market_amount) AS change,\n  CASE\n    WHEN (b2.cash_available + b2.market_amount) > (b1.cash_available + b1.market_amount) THEN 'up'\n    WHEN (b2.cash_available + b2.market_amount) < (b1.cash_available + b1.market_amount) THEN 'down'\n    ELSE 'flat'\n  END AS direction\nFROM account a\nJOIN account_balance b1 ON b1.account_id = a.account_id AND b1.balance_date = '2024-12-21'\nJOIN account_balance b2 ON b2.account_id = a.account_id AND b2.balance_date = '2024-12-22'\nORDER BY change DESC;"
+  },
+  {
+    id: 5, num: '05', difficulty: 'hard',
+    tags: ['Subquery', 'Aggregation', 'JOIN'],
+    title:       { ru: 'Рост портфеля по владельцам (%)',        en: 'Portfolio growth by owner (%)' },
+    description: { ru: 'Для каждого <strong>владельца</strong> рассчитать суммарную стоимость портфеля (cash + market по всем аккаунтам) на каждую дату, затем показать <strong>процент роста</strong> с 21-го на 22-е. Учти: у владельца может быть несколько аккаунтов.',
+                   en: 'For each <strong>owner</strong>, calculate total portfolio value (cash + market across all accounts) per date, then show <strong>growth percentage</strong> from 21st to 22nd. Owners may have multiple accounts.' },
+    expected:    { ru: '<strong>Колонки:</strong> account_owner_name, total_21, total_22, growth_pct (округлить до 2 знаков)<br><strong>Сортировка:</strong> по growth_pct desc<br><strong>Нюанс:</strong> если total_21 = 0, процент не определён — обработай этот кейс (Terry Brown).',
+                   en: '<strong>Columns:</strong> account_owner_name, total_21, total_22, growth_pct (round to 2 decimals)<br><strong>Sort:</strong> by growth_pct desc<br><strong>Edge case:</strong> if total_21 = 0, growth is undefined — handle it (Terry Brown).' },
+    hint:        { ru: 'Два подзапроса с GROUP BY owner: один для 21-го, один для 22-го. JOIN между ними. CASE WHEN для деления на ноль.',
+                   en: 'Two subqueries with GROUP BY owner: one for the 21st, one for the 22nd. JOIN them. CASE WHEN for division by zero.' },
+    starter: "-- total = SUM(cash_available + market_amount)\n-- growth_pct = (total_22 - total_21) / total_21 * 100\n\n",
+    solution: "SELECT\n  d1.account_owner_name,\n  d1.total_21,\n  d2.total_22,\n  CASE\n    WHEN d1.total_21 = 0 THEN NULL\n    ELSE ROUND((d2.total_22 - d1.total_21) / d1.total_21 * 100, 2)\n  END AS growth_pct\nFROM (\n  SELECT a.account_owner_name,\n    SUM(b.cash_available + b.market_amount) AS total_21\n  FROM account a\n  JOIN account_balance b ON b.account_id = a.account_id\n  WHERE b.balance_date = '2024-12-21'\n  GROUP BY a.account_owner_name\n) d1\nJOIN (\n  SELECT a.account_owner_name,\n    SUM(b.cash_available + b.market_amount) AS total_22\n  FROM account a\n  JOIN account_balance b ON b.account_id = a.account_id\n  WHERE b.balance_date = '2024-12-22'\n  GROUP BY a.account_owner_name\n) d2 ON d2.account_owner_name = d1.account_owner_name\nORDER BY growth_pct DESC;"
+  },
+  {
+    id: 6, num: '06', difficulty: 'free',
+    tags: [],
+    title:       { ru: 'Свободный запрос — песочница',           en: 'Free query — sandbox' },
+    description: { ru: 'Свободный режим. Пиши любой SQL-запрос, исследуй данные или задай кандидату кастомную задачу.',
+                   en: 'Free mode. Write any SQL query, explore the data, or give the candidate a custom challenge.' },
+    expected:    { ru: '', en: '' },
+    hint:        { ru: 'Раскрой «Схема данных» и «Данные» в сайдбаре.',
+                   en: 'Expand Schema Reference and Data Preview in the sidebar.' },
+    starter: '-- Free mode\nSELECT * FROM account;\n\n-- SELECT * FROM account_balance;',
+    solution: null
+  }
+];
+
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+var lang = 'ru';
+var activeTaskId = null;
+var schemaOpen = false;
+var dataOpen = false;
+var _unlockedTasks = {};
+
+function t(key) { return T[lang][key]; }
+function tField(obj) { return (typeof obj === 'object') ? (obj[lang] || obj['en']) : obj; }
+
+// ═══════════════════════════════════════════════════════════
+//  DATABASE
+// ═══════════════════════════════════════════════════════════
+function seedDB() {
+  try { alasql('DROP TABLE IF EXISTS account'); } catch(e) {}
+  try { alasql('DROP TABLE IF EXISTS account_balance'); } catch(e) {}
+
+  alasql('CREATE TABLE account (account_id INT, account_owner_id INT, account_owner_name STRING, account_number STRING)');
+  alasql('CREATE TABLE account_balance (account_id INT, balance_date STRING, cash_available FLOAT, market_amount FLOAT)');
+
+  [[1,1,'James Smit','1284-17'],[2,2,'Sarah Connor','7212-99'],[3,3,'Terry Brown','2345-34'],
+   [4,1,'James Smit','4587-87'],[5,2,'Sarah Connor','7709-17']
+  ].forEach(function(r){ alasql('INSERT INTO account VALUES(?,?,?,?)',r); });
+
+  [[1,'2024-12-21',1899.00,14794.56],[1,'2024-12-22',0.00,16693.56],
+   [2,'2024-12-21',0.00,20987.78],[2,'2024-12-22',0.00,21153.01],
+   [3,'2024-12-21',0.00,0.00],[3,'2024-12-22',5000.00,0.00],
+   [4,'2024-12-21',589.12,1766.00],[4,'2024-12-22',589.12,1856.03],
+   [5,'2024-12-21',0.00,1000.00],[5,'2024-12-22',1000.00,0.00]
+  ].forEach(function(r){ alasql('INSERT INTO account_balance VALUES(?,?,?,?)',r); });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════
+function applyLang() {
+  document.getElementById('logoSub').textContent = t('logoSub');
+  document.getElementById('btnReset').innerHTML = t('reset');
+  document.getElementById('btnRun').innerHTML = t('run') + ' <kbd>Ctrl+Enter</kbd>';
+  document.getElementById('sidebarHeader').textContent = t('tasks');
+  document.getElementById('schemaLabel').textContent = t('schema');
+  document.getElementById('dataLabel').textContent = t('data');
+  document.getElementById('engineLabel').textContent = t('engine');
+  document.getElementById('btnClear').textContent = t('clear');
+  document.getElementById('resultsLabel').textContent = t('results');
+  document.getElementById('sqlEditor').placeholder = t('placeholder');
+
+  document.getElementById('langRu').classList.toggle('active', lang === 'ru');
+  document.getElementById('langEn').classList.toggle('active', lang === 'en');
+
+  renderTasks();
+  if (activeTaskId) { selectTask(activeTaskId, true); }
+  else { showEmptyTask(); }
+
+  // refresh results placeholder if it's the default message
+  var rb = document.getElementById('resultsBody');
+  if (rb.querySelector('.results-message')) {
+    rb.innerHTML = '<div class="results-message">' + t('runToSee') + '</div>';
+  }
+}
+
+function setLang(l) {
+  lang = l;
+  applyLang();
+}
+
+function showEmptyTask() {
+  document.getElementById('taskDesc').innerHTML =
+    '<h2>' + t('selectTask') + '</h2><p>' + t('selectTaskDesc') + '</p>';
+}
+
+function renderTasks() {
+  var diffs = T[lang].diff;
+  document.getElementById('tasksList').innerHTML = TASKS.map(function(tk) {
+    var diffLabel = diffs[tk.difficulty] || tk.difficulty;
+    var tagLabel = tk.difficulty === 'free'
+      ? (lang === 'ru' ? 'Песочница' : 'Sandbox')
+      : '';
+    return '<div class="task-card ' + (tk.id === activeTaskId ? 'active' : '') + '" data-id="' + tk.id + '" onclick="selectTask(' + tk.id + ')">' +
+      '<div class="task-num">' + t('taskPrefix') + ' ' + tk.num + '</div>' +
+      '<div class="task-title">' + tField(tk.title) + '</div>' +
+      '<div class="task-tags">' +
+        '<span class="tag tag-' + tk.difficulty + '">' + diffLabel + '</span>' +
+        (tagLabel ? '<span class="tag tag-topic">' + tagLabel + '</span>' : '') +
+        tk.tags.map(function(tg){ return '<span class="tag tag-topic">' + tg + '</span>'; }).join('') +
+      '</div></div>';
+  }).join('');
+}
+
+function selectTask(id, keepEditor) {
+  activeTaskId = id;
+  var task = TASKS.find(function(tk){ return tk.id === id; });
+  if (!task) return;
+
+  var solutionBtn = task.solution
+    ? '<button class="btn btn-solution" onclick="showSolution()">' + t('showSolution') + '</button>'
+    : '';
+
+  var exp = tField(task.expected);
+  var hnt = tField(task.hint);
+
+  document.getElementById('taskDesc').innerHTML =
+    '<div class="task-desc-top"><div>' +
+    '<h2>' + t('taskHeader') + ' ' + task.num + ': ' + tField(task.title) + '</h2>' +
+    '<p>' + tField(task.description) + '</p>' +
+    (exp ? '<div class="expected">' + exp + '</div>' : '') +
+    (hnt ? '<div class="hint">&#128161; ' + hnt + '</div>' : '') +
+    '</div>' + solutionBtn + '</div>';
+
+  if (!keepEditor) {
+    document.getElementById('sqlEditor').value = task.starter;
+    document.getElementById('resultsBody').innerHTML = '<div class="results-message">' + t('runToSee') + '</div>';
+    document.getElementById('resultsMeta').textContent = '';
+  }
+
+  var cards = document.querySelectorAll('.task-card');
+  for (var i = 0; i < cards.length; i++) {
+    cards[i].classList.toggle('active', parseInt(cards[i].dataset.id) === id);
+  }
+}
+
+function showSolution() {
+  var task = TASKS.find(function(tk){ return tk.id === activeTaskId; });
+  if (!task || !task.solution) return;
+  if (!_unlockedTasks[task.id]) {
+    var pw = prompt(t('pwPrompt') + task.num + ':');
+    if (pw !== 'pass_2026_' + task.num) {
+      alert(t('pwWrong'));
+      return;
+    }
+    _unlockedTasks[task.id] = true;
+  }
+  document.getElementById('sqlEditor').value = task.solution;
+}
+
+function toggleSchema() {
+  schemaOpen = !schemaOpen;
+  document.getElementById('schemaContent').style.display = schemaOpen ? 'block' : 'none';
+  document.getElementById('schemaArrow').innerHTML = schemaOpen ? '&#9650;' : '&#9660;';
+}
+function toggleData() {
+  dataOpen = !dataOpen;
+  document.getElementById('dataContent').style.display = dataOpen ? 'block' : 'none';
+  document.getElementById('dataArrow').innerHTML = dataOpen ? '&#9650;' : '&#9660;';
+}
+function clearEditor() {
+  document.getElementById('sqlEditor').value = '';
+  document.getElementById('sqlEditor').focus();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  QUERY EXECUTION
+// ═══════════════════════════════════════════════════════════
+function runQuery() {
+  var sql = document.getElementById('sqlEditor').value.trim();
+  if (!sql) return;
+  var rb = document.getElementById('resultsBody');
+  var meta = document.getElementById('resultsMeta');
+  var start = performance.now();
+
+  try {
+    var results = alasql(sql);
+    var elapsed = (performance.now() - start).toFixed(1);
+
+    if (!results || !Array.isArray(results) || results.length === 0) {
+      rb.innerHTML = '<div class="results-success">' + t('noRows') + '</div>';
+      meta.innerHTML = '<span class="exec-time">' + elapsed + 'ms</span>';
+      return;
+    }
+    if (typeof results === 'number' || typeof results[0] !== 'object') {
+      rb.innerHTML = '<div class="results-success">' + t('affected') + results + '</div>';
+      meta.innerHTML = '<span class="exec-time">' + elapsed + 'ms</span>';
+      return;
+    }
+
+    var cols = Object.keys(results[0]);
+    var rc = results.length;
+    var html = '<table class="results-table"><thead><tr>';
+    cols.forEach(function(c){ html += '<th>' + c + '</th>'; });
+    html += '</tr></thead><tbody>';
+    results.forEach(function(row){
+      html += '<tr>';
+      cols.forEach(function(c){
+        var v = row[c];
+        var d;
+        if (v === null || v === undefined) d = '<span style="color:#555">NULL</span>';
+        else if (typeof v === 'number') d = Number.isInteger(v) ? v : parseFloat(v.toFixed(2));
+        else d = String(v).replace(/</g,'&lt;');
+        html += '<td>' + d + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    rb.innerHTML = html;
+    meta.innerHTML = '<span class="row-count">' + rc + t('rows') + '</span> &nbsp; <span class="exec-time">' + elapsed + 'ms</span>';
+
+  } catch(err) {
+    var elapsed2 = (performance.now() - start).toFixed(1);
+    rb.innerHTML = '<div class="results-error">&#10007; ' + err.message + '</div>';
+    meta.innerHTML = '<span class="exec-time">' + elapsed2 + 'ms</span>';
+  }
+}
+
+function resetDB() {
+  seedDB();
+  document.getElementById('resultsBody').innerHTML = '<div class="results-success">' + t('dbReset') + '</div>';
+  document.getElementById('resultsMeta').textContent = '';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+seedDB();
+activeTaskId = 1;
+applyLang();
+
+document.getElementById('sqlEditor').addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runQuery(); }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    var ta = e.target, s = ta.selectionStart;
+    ta.value = ta.value.substring(0, s) + '  ' + ta.value.substring(ta.selectionEnd);
+    ta.selectionStart = ta.selectionEnd = s + 2;
+  }
+});
+</script>
+</body>
+</html>
